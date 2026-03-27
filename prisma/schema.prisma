@@ -1,0 +1,2021 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum UserRole {
+  STUDENT
+  LECTURER
+  ADMIN
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  REVIEW
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  NEEDS_REVISION
+  APPROVED
+  REJECTED
+}
+
+enum MeetingStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+enum MessageType {
+  TEXT
+  FILE
+  IMAGE
+  SYSTEM
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  TASK_COMPLETED
+  SUBMISSION_RECEIVED
+  FEEDBACK_PROVIDED
+  MEETING_SCHEDULED
+  MEETING_REMINDER
+  DEADLINE_APPROACHING
+  SYSTEM_ANNOUNCEMENT
+  PEER_REVIEW_ASSIGNED
+  PEER_REVIEW_RECEIVED
+  PEER_REVIEW_COMPLETED
+}
+
+enum PeerReviewStatus {
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  OVERDUE
+  CANCELLED
+}
+
+enum ReviewQuality {
+  POOR
+  FAIR
+  GOOD
+  EXCELLENT
+}
+
+enum FeedbackType {
+  GENERAL
+  INLINE
+  AUDIO
+  VIDEO
+}
+
+enum PlagiarismStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum ServiceTier {
+  FREE
+  PREMIUM
+}
+
+enum PlagiarismService {
+  DIFFCHECKER
+  TURNITIN
+  COPYSCAPE
+  GRAMMARLY
+  LANGUAGETOOL
+}
+
+// Core User Model
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String?   // Optional for OAuth users
+  firstName     String
+  lastName      String
+  avatar        String?
+  role          UserRole  @default(STUDENT)
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  lastLoginAt   DateTime?
+  isActive      Boolean   @default(true)
+  preferences   Json?     // User preferences (theme, notifications, etc.)
+  
+  // Security fields
+  passwordChangedAt    DateTime?
+  forcePasswordReset   Boolean   @default(false)
+  passwordResetReason  String?
+
+  // Relationships
+  student       Student?
+  lecturer      Lecturer?
+  accounts      Account[]
+  sessions      Session[]
+  
+  // Messages
+  sentMessages     Message[] @relation("MessageSender")
+  receivedMessages Message[] @relation("MessageReceiver")
+  
+  // Files
+  uploadedFiles File[]
+  
+  // Notifications
+  notifications Notification[]
+  
+  // Meetings organized
+  organizedMeetings Meeting[] @relation("MeetingOrganizer")
+  
+  // Meeting participants
+  meetingParticipants MeetingParticipant[]
+  
+  // Citation collections
+  citationCollections CitationCollection[]
+  collectionCollaborations CollectionCollaborator[]
+  citationAnnotations CitationAnnotation[]
+  citationsAdded CitationInCollection[]
+  
+  // Plagiarism and integrity
+  plagiarismChecks PlagiarismCheck[]
+  citationVerifications CitationVerification[]
+  writingAssistance WritingAssistance[]
+  serviceUsage ServiceUsage[]
+  integrityReports AcademicIntegrityReport[]
+  
+  // AI Usage tracking
+  aiUsage AIUsage[]
+  aiTier  String?   @default("free") // free, paid
+  
+  // LMS Integration
+  lmsUsers LMSUser[]
+  ssoUsers SSOUser[]
+  
+  // External Integrations
+  externalIntegrations ExternalIntegration[]
+  
+  // Security relationships
+  mfa              UserMFA?
+  passwordHistory  PasswordHistory[]
+  userSessions     UserSession[]
+  securityEvents   SecurityEvent[]
+  accessLogs       AccessLog[]
+  userPermissions  UserPermission[]
+  fileAccessLogs   FileAccessLog[]
+  auditLogs        AuditLog[]
+
+  @@map("users")
+}
+
+// NextAuth.js models
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// Student Model
+model Student {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  studentNumber  String    @unique
+  program        String
+  year           String
+  department     String
+  enrollmentDate DateTime
+  graduationDate DateTime?
+  gpa            Float?
+  
+  // Relationships
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projects    Project[]
+  submissions Submission[]
+
+  @@map("students")
+}
+
+// Lecturer Model
+model Lecturer {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  employeeNumber String   @unique
+  department     String
+  title          String   // Dr., Prof., etc.
+  specializations Json?   // Array of specialization areas
+  maxStudents    Int      @default(10)
+  officeLocation String?
+  officeHours    Json?    // Office hours schedule
+  
+  // Relationships
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  supervisedProjects Project[]
+  feedback          Feedback[]
+
+  @@map("lecturers")
+}
+
+// Project Model
+model Project {
+  id                String        @id @default(cuid())
+  studentId         String
+  lecturerId        String
+  title             String
+  description       String        @db.Text
+  status            ProjectStatus @default(PLANNING)
+  startDate         DateTime
+  endDate           DateTime
+  progressPercentage Float        @default(0)
+  metadata          Json?         // Custom project data
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  
+  // Relationships
+  student     Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lecturer    Lecturer     @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+  submissions Submission[]
+  meetings    Meeting[]
+  files       File[]
+  citations   Citation[]
+  citationCollections CitationCollection[]
+  integrityReports AcademicIntegrityReport[]
+  
+  // LMS Integration
+  lmsCourses LMSCourse[]
+  lmsAssignments LMSAssignment[]
+
+  @@map("projects")
+}
+
+// Task Model
+model Task {
+  id           String       @id @default(cuid())
+  projectId    String
+  title        String
+  description  String?      @db.Text
+  status       TaskStatus   @default(TODO)
+  priority     TaskPriority @default(MEDIUM)
+  dueDate      DateTime?
+  completedAt  DateTime?
+  assignedTo   String?      // User ID
+  dependencies Json?        // Array of task IDs this task depends on
+  estimatedHours Int?
+  actualHours    Int?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  
+  // Relationships
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("tasks")
+}
+
+// Submission Model
+model Submission {
+  id          String           @id @default(cuid())
+  projectId   String
+  studentId   String
+  title       String
+  description String?          @db.Text
+  status      SubmissionStatus @default(DRAFT)
+  submittedAt DateTime?
+  grade       Float?
+  maxGrade    Float?           @default(100)
+  files       Json?            // Array of file references
+  metadata    Json?            // Additional submission data
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  
+  // Relationships
+  project  Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  student  Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  feedback Feedback[]
+  plagiarismChecks PlagiarismCheck[]
+  writingAssistance WritingAssistance[]
+  integrityReports AcademicIntegrityReport[]
+
+  @@map("submissions")
+}
+
+// Message Model
+model Message {
+  id             String      @id @default(cuid())
+  senderId       String
+  receiverId     String
+  conversationId String      // For grouping messages
+  content        String      @db.Text
+  type           MessageType @default(TEXT)
+  attachments    Json?       // Array of file attachments
+  sentAt         DateTime    @default(now())
+  readAt         DateTime?
+  editedAt       DateTime?
+  isDeleted      Boolean     @default(false)
+  
+  // Relationships
+  sender   User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("MessageReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([senderId, receiverId])
+  @@map("messages")
+}
+
+// Meeting Model
+model Meeting {
+  id          String        @id @default(cuid())
+  organizerId String
+  projectId   String?
+  title       String
+  description String?       @db.Text
+  scheduledAt DateTime
+  duration    Int           // Duration in minutes
+  status      MeetingStatus @default(SCHEDULED)
+  location    String?       // Physical or virtual meeting location
+  meetingUrl  String?       // Video call URL
+  notes       String?       @db.Text
+  recordings  Json?         // Array of recording URLs
+  agenda      Json?         // Meeting agenda items
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  
+  // Relationships
+  organizer    User                 @relation("MeetingOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
+  project      Project?             @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  participants MeetingParticipant[]
+
+  @@map("meetings")
+}
+
+// Meeting Participants Model
+model MeetingParticipant {
+  id        String   @id @default(cuid())
+  meetingId String
+  userId    String
+  status    String   @default("invited") // invited, accepted, declined, tentative
+  joinedAt  DateTime?
+  leftAt    DateTime?
+  
+  // Relationships
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingId, userId])
+  @@map("meeting_participants")
+}
+
+// File Model
+model File {
+  id           String    @id @default(cuid())
+  uploaderId   String
+  projectId    String?
+  filename     String    // Generated filename
+  originalName String    // Original filename from user
+  mimeType     String
+  size         Int       // File size in bytes
+  path         String    // S3 key or local path
+  url          String?   // Public URL if applicable
+  metadata     Json?     // Additional file metadata
+  uploadedAt   DateTime  @default(now())
+  isPublic     Boolean   @default(false)
+  version      Int       @default(1)
+  parentFileId String?   // For file versioning
+  isDeleted    Boolean   @default(false)
+  deletedAt    DateTime?
+  
+  // Relationships
+  uploader   User     @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  project    Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  parentFile File?    @relation("FileVersions", fields: [parentFileId], references: [id])
+  versions   File[]   @relation("FileVersions")
+  plagiarismChecks PlagiarismCheck[]
+  accessLogs FileAccessLog[]
+
+  @@index([projectId])
+  @@index([uploaderId])
+  @@map("files")
+}
+
+// Notification Model
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  title     String
+  content   String           @db.Text
+  type      NotificationType
+  data      Json?            // Additional notification data
+  read      Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  expiresAt DateTime?
+  
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@map("notifications")
+}
+
+// Feedback Model
+model Feedback {
+  id           String       @id @default(cuid())
+  submissionId String
+  lecturerId   String
+  type         FeedbackType @default(GENERAL)
+  content      String       @db.Text
+  annotations  Json?        // Inline annotations for documents
+  score        Float?       // Individual feedback score
+  rubric       Json?        // Rubric data
+  isPublished  Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  
+  // Relationships
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  lecturer   Lecturer   @relation(fields: [lecturerId], references: [id], onDelete: Cascade)
+
+  @@map("feedback")
+}
+
+// Citation Model (for research management)
+model Citation {
+  id          String    @id @default(cuid())
+  projectId   String
+  title       String
+  authors     Json      // Array of author objects
+  publication String?
+  year        Int?
+  doi         String?
+  url         String?
+  citationType String   // book, journal, website, etc.
+  citationStyle String  @default("APA") // APA, MLA, IEEE, etc.
+  notes       String?   @db.Text
+  tags        Json?     // Array of tags
+  volume      String?
+  issue       String?
+  pages       String?
+  publisher   String?
+  location    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Relationships
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  collections CitationInCollection[]
+  annotations CitationAnnotation[]
+  verifications CitationVerification[]
+
+  @@map("citations")
+}
+
+// Citation Collection Model (for organizing references)
+model CitationCollection {
+  id          String    @id @default(cuid())
+  projectId   String
+  createdById String
+  name        String
+  description String?   @db.Text
+  isPublic    Boolean   @default(false)
+  tags        Json?     // Array of tags
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Relationships
+  project      Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy    User                       @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  citations    CitationInCollection[]
+  collaborators CollectionCollaborator[]
+
+  @@map("citation_collections")
+}
+
+// Junction table for citations in collections
+model CitationInCollection {
+  id           String    @id @default(cuid())
+  collectionId String
+  citationId   String
+  addedAt      DateTime  @default(now())
+  addedById    String?
+  
+  // Relationships
+  collection CitationCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  citation   Citation           @relation(fields: [citationId], references: [id], onDelete: Cascade)
+  addedBy    User?              @relation(fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@unique([collectionId, citationId])
+  @@map("citations_in_collections")
+}
+
+// Collection Collaborators Model
+model CollectionCollaborator {
+  id           String    @id @default(cuid())
+  collectionId String
+  userId       String
+  permission   String    @default("read") // read, write, admin
+  invitedAt    DateTime  @default(now())
+  acceptedAt   DateTime?
+  
+  // Relationships
+  collection CitationCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, userId])
+  @@map("collection_collaborators")
+}
+
+// Citation Annotations Model
+model CitationAnnotation {
+  id         String   @id @default(cuid())
+  citationId String
+  userId     String
+  content    String   @db.Text
+  isPrivate  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  // Relationships
+  citation Citation @relation(fields: [citationId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("citation_annotations")
+}
+
+// Analytics Model (for tracking user activity)
+model Analytics {
+  id        String   @id @default(cuid())
+  userId    String
+  event     String   // Event name (login, file_upload, task_complete, etc.)
+  data      Json?    // Event data
+  timestamp DateTime @default(now())
+  sessionId String?
+  ipAddress String?
+  userAgent String?
+  
+  @@index([userId])
+  @@index([event])
+  @@index([timestamp])
+  @@map("analytics")
+}
+
+// System Settings Model
+model SystemSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("system_settings")
+}
+
+// Plagiarism Detection Models
+model PlagiarismCheck {
+  id           String           @id @default(cuid())
+  submissionId String
+  userId       String
+  fileId       String?
+  content      String?          @db.Text
+  status       PlagiarismStatus @default(PENDING)
+  service      PlagiarismService
+  serviceTier  ServiceTier      @default(FREE)
+  similarityScore Float?
+  originalityScore Float?
+  wordCount    Int?
+  checksum     String?          // For duplicate detection
+  serviceJobId String?          // External service job ID
+  costCredits  Int?             // Cost in credits/tokens
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  completedAt  DateTime?
+  
+  // Relationships
+  submission Submission         @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  file       File?             @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  report     OriginalityReport?
+  matches    PlagiarismMatch[]
+  
+  @@index([submissionId])
+  @@index([userId])
+  @@index([status])
+  @@map("plagiarism_checks")
+}
+
+model OriginalityReport {
+  id                String    @id @default(cuid())
+  plagiarismCheckId String    @unique
+  overallScore      Float
+  originalityScore  Float
+  similarityScore   Float
+  matchedSources    Int       @default(0)
+  excludedSources   Int       @default(0)
+  quotedText        Float     @default(0)
+  bibliography      Float     @default(0)
+  smallMatches      Float     @default(0)
+  reportData        Json      // Detailed report data
+  recommendations   Json?     // AI-generated recommendations
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  // Relationships
+  plagiarismCheck PlagiarismCheck @relation(fields: [plagiarismCheckId], references: [id], onDelete: Cascade)
+  
+  @@map("originality_reports")
+}
+
+model PlagiarismMatch {
+  id                String   @id @default(cuid())
+  plagiarismCheckId String
+  sourceTitle       String
+  sourceUrl         String?
+  sourceAuthor      String?
+  matchPercentage   Float
+  matchedWords      Int
+  matchedText       String   @db.Text
+  originalText      String   @db.Text
+  startPosition     Int
+  endPosition       Int
+  isExcluded        Boolean  @default(false)
+  excludeReason     String?
+  createdAt         DateTime @default(now())
+  
+  // Relationships
+  plagiarismCheck PlagiarismCheck @relation(fields: [plagiarismCheckId], references: [id], onDelete: Cascade)
+  
+  @@index([plagiarismCheckId])
+  @@map("plagiarism_matches")
+}
+
+model CitationVerification {
+  id         String    @id @default(cuid())
+  citationId String
+  userId     String
+  service    PlagiarismService
+  isValid    Boolean?
+  confidence Float?
+  issues     Json?     // Array of citation issues
+  suggestions Json?    // Correction suggestions
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  
+  // Relationships
+  citation Citation @relation(fields: [citationId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([citationId, service])
+  @@map("citation_verifications")
+}
+
+model WritingAssistance {
+  id           String            @id @default(cuid())
+  userId       String
+  submissionId String?
+  content      String            @db.Text
+  service      PlagiarismService
+  serviceTier  ServiceTier       @default(FREE)
+  grammarIssues Json?            // Grammar issues found
+  styleIssues   Json?            // Style suggestions
+  clarityScore  Float?
+  readabilityScore Float?
+  suggestions   Json?            // Improvement suggestions
+  appliedChanges Json?           // Changes user applied
+  costCredits   Int?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  
+  // Relationships
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  
+  @@index([userId])
+  @@index([submissionId])
+  @@map("writing_assistance")
+}
+
+model ServiceUsage {
+  id          String            @id @default(cuid())
+  userId      String
+  service     PlagiarismService
+  serviceTier ServiceTier
+  operation   String            // check_plagiarism, verify_citation, grammar_check, etc.
+  creditsUsed Int
+  cost        Float?            // Actual cost in currency
+  metadata    Json?             // Additional usage data
+  createdAt   DateTime          @default(now())
+  
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([service])
+  @@index([createdAt])
+  @@map("service_usage")
+}
+
+model AcademicIntegrityReport {
+  id                    String   @id @default(cuid())
+  userId                String
+  projectId             String?
+  submissionId          String?
+  overallIntegrityScore Float
+  plagiarismScore       Float
+  citationScore         Float
+  originalityScore      Float
+  riskLevel            String   // LOW, MEDIUM, HIGH, CRITICAL
+  issues               Json     // Array of integrity issues
+  recommendations      Json?    // Improvement recommendations
+  generatedAt          DateTime @default(now())
+  
+  // Relationships
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project    Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  
+  @@index([userId])
+  @@index([projectId])
+  @@map("academic_integrity_reports")
+}
+
+// AI Usage Tracking Models
+model AIUsage {
+  id           String   @id @default(cuid())
+  userId       String
+  modelId      String   // AI model identifier
+  date         DateTime // Date for daily tracking
+  tokensUsed   Int      @default(0)
+  cost         Float    @default(0)
+  requestCount Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, modelId, date])
+  @@index([userId])
+  @@index([date])
+  @@map("ai_usage")
+}
+
+model AIRecommendation {
+  id            String   @id @default(cuid())
+  userId        String
+  projectId     String?
+  type          String   // research-direction, timeline-optimization, learning-path, resource-suggestion
+  title         String
+  description   String   @db.Text
+  priority      String   @default("medium") // low, medium, high
+  category      String
+  confidence    Float    @default(0.5)
+  reasoning     String?  @db.Text
+  actionable    Boolean  @default(true)
+  estimatedImpact Float  @default(0.5)
+  resources     Json?    // Array of resource objects
+  metadata      Json?    // Additional recommendation data
+  isAccepted    Boolean? // null = not reviewed, true = accepted, false = rejected
+  acceptedAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([projectId])
+  @@index([type])
+  @@map("ai_recommendations")
+}
+
+// Peer Review Models
+model PeerReviewAssignment {
+  id           String           @id @default(cuid())
+  title        String
+  description  String           @db.Text
+  lecturerId   String
+  courseId     String?          // Optional course identifier
+  dueDate      DateTime
+  maxReviews   Int              @default(3) // Max reviews per student
+  minReviews   Int              @default(2) // Min reviews per student
+  isAnonymous  Boolean          @default(true)
+  rubricId     String?
+  instructions String?          @db.Text
+  status       String           @default("active") // active, completed, cancelled
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  
+  // Relationships
+  rubric       PeerReviewRubric? @relation(fields: [rubricId], references: [id], onDelete: SetNull)
+  submissions  PeerReviewSubmission[]
+  reviews      PeerReview[]
+  
+  @@map("peer_review_assignments")
+}
+
+model PeerReviewRubric {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  criteria    Json     // Array of criteria objects with weights and descriptions
+  maxScore    Float    @default(100)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relationships
+  assignments PeerReviewAssignment[]
+  reviews     PeerReview[]
+  
+  @@map("peer_review_rubrics")
+}
+
+model PeerReviewSubmission {
+  id           String   @id @default(cuid())
+  assignmentId String
+  studentId    String
+  title        String
+  content      String?  @db.Text
+  files        Json?    // Array of file references
+  submittedAt  DateTime @default(now())
+  isAnonymized Boolean  @default(true)
+  metadata     Json?    // Additional submission data
+  
+  // Relationships
+  assignment     PeerReviewAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  reviewsReceived PeerReview[]        @relation("ReviewedSubmission")
+  
+  @@unique([assignmentId, studentId])
+  @@map("peer_review_submissions")
+}
+
+model PeerReview {
+  id           String            @id @default(cuid())
+  assignmentId String
+  submissionId String
+  reviewerId   String
+  status       PeerReviewStatus  @default(ASSIGNED)
+  score        Float?
+  feedback     String?           @db.Text
+  rubricScores Json?             // Scores for each rubric criteria
+  quality      ReviewQuality?    // Quality assessment of the review
+  qualityScore Float?            // Numerical quality score
+  isCalibrated Boolean           @default(false)
+  submittedAt  DateTime?
+  dueDate      DateTime
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  
+  // Relationships
+  assignment PeerReviewAssignment  @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  submission PeerReviewSubmission  @relation("ReviewedSubmission", fields: [submissionId], references: [id], onDelete: Cascade)
+  rubric     PeerReviewRubric?     @relation(fields: [rubricId], references: [id], onDelete: SetNull)
+  rubricId   String?
+  
+  @@unique([submissionId, reviewerId])
+  @@index([assignmentId])
+  @@index([reviewerId])
+  @@map("peer_reviews")
+}
+
+model PeerReviewCalibration {
+  id           String   @id @default(cuid())
+  assignmentId String
+  reviewerId   String
+  expertScore  Float    // Expert/instructor score
+  peerScore    Float    // Peer reviewer score
+  difference   Float    // Absolute difference
+  isAcceptable Boolean  // Whether the difference is within acceptable range
+  feedback     String?  @db.Text
+  createdAt    DateTime @default(now())
+  
+  @@unique([assignmentId, reviewerId])
+  @@map("peer_review_calibrations")
+}
+
+// LMS Integration Models
+model LMSIntegration {
+  id           String   @id @default(cuid())
+  institutionId String?
+  name         String   // LMS name (Moodle, Canvas, Blackboard, etc.)
+  type         String   // moodle, canvas, blackboard, brightspace, etc.
+  baseUrl      String   // LMS base URL
+  clientId     String?  // OAuth client ID
+  clientSecret String?  // OAuth client secret (encrypted)
+  apiKey       String?  // API key (encrypted)
+  apiSecret    String?  // API secret (encrypted)
+  ltiKey       String?  // LTI consumer key
+  ltiSecret    String?  // LTI shared secret (encrypted)
+  isActive     Boolean  @default(true)
+  settings     Json?    // Additional LMS-specific settings
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relationships
+  courses      LMSCourse[]
+  users        LMSUser[]
+  assignments  LMSAssignment[]
+  gradePassbacks LMSGradePassback[]
+  
+  @@map("lms_integrations")
+}
+
+model LMSCourse {
+  id            String   @id @default(cuid())
+  lmsId         String   // Course ID in the LMS
+  integrationId String
+  name          String
+  code          String?  // Course code
+  description   String?  @db.Text
+  startDate     DateTime?
+  endDate       DateTime?
+  isActive      Boolean  @default(true)
+  metadata      Json?    // Additional course data from LMS
+  lastSyncAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relationships
+  integration  LMSIntegration    @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  enrollments  LMSEnrollment[]
+  assignments  LMSAssignment[]
+  projects     Project[]         // Link to FYP projects
+  
+  @@unique([integrationId, lmsId])
+  @@map("lms_courses")
+}
+
+model LMSUser {
+  id            String   @id @default(cuid())
+  lmsId         String   // User ID in the LMS
+  integrationId String
+  userId        String?  // Link to our User model
+  email         String
+  firstName     String
+  lastName      String
+  role          String   // student, instructor, admin
+  isActive      Boolean  @default(true)
+  metadata      Json?    // Additional user data from LMS
+  lastSyncAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relationships
+  integration  LMSIntegration  @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  enrollments  LMSEnrollment[]
+  
+  @@unique([integrationId, lmsId])
+  @@map("lms_users")
+}
+
+// Backup and Recovery Models
+model BackupSchedule {
+  id        String   @id @default(cuid())
+  name      String
+  type      String   // full, incremental
+  frequency String   // daily, weekly, monthly
+  time      String   // HH:MM format
+  enabled   Boolean  @default(true)
+  retention Int      @default(30) // Days to keep backups
+  nextRun   DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("backup_schedules")
+}
+
+model BackupRecord {
+  id           String    @id @default(cuid())
+  timestamp    DateTime  @default(now())
+  type         String    // full, incremental
+  status       String    // success, failed, in_progress
+  size         Int       @default(0) // Size in bytes
+  duration     Int       @default(0) // Duration in milliseconds
+  scheduleName String?   // Name of the schedule that created this backup
+  errorMessage String?   @db.Text
+  filePath     String?   // Path to backup file
+  checksum     String?   // SHA256 checksum for integrity
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  
+  @@index([timestamp])
+  @@index([status])
+  @@map("backup_records")
+}
+
+model LMSEnrollment {
+  id        String   @id @default(cuid())
+  courseId  String
+  userId    String
+  role      String   // student, teacher, ta, etc.
+  status    String   @default("active") // active, inactive, completed
+  enrolledAt DateTime?
+  metadata  Json?    // Additional enrollment data
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relationships
+  course LMSCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user   LMSUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([courseId, userId])
+  @@map("lms_enrollments")
+}
+
+model LMSAssignment {
+  id            String   @id @default(cuid())
+  lmsId         String   // Assignment ID in the LMS
+  integrationId String
+  courseId      String?
+  projectId     String?  // Link to FYP project
+  name          String
+  description   String?  @db.Text
+  dueDate       DateTime?
+  maxGrade      Float?
+  isPublished   Boolean  @default(false)
+  metadata      Json?    // Additional assignment data from LMS
+  lastSyncAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relationships
+  integration   LMSIntegration     @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  course        LMSCourse?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  project       Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  gradePassbacks LMSGradePassback[]
+  
+  @@unique([integrationId, lmsId])
+  @@map("lms_assignments")
+}
+
+model LMSGradePassback {
+  id           String   @id @default(cuid())
+  integrationId String
+  assignmentId String
+  userId       String   // Our internal user ID
+  lmsUserId    String   // User ID in the LMS
+  grade        Float
+  maxGrade     Float
+  comment      String?  @db.Text
+  status       String   @default("pending") // pending, sent, failed, confirmed
+  attempts     Int      @default(0)
+  lastAttemptAt DateTime?
+  errorMessage String?  @db.Text
+  metadata     Json?    // Additional grade data
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relationships
+  integration LMSIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  assignment  LMSAssignment  @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  
+  @@unique([assignmentId, userId])
+  @@map("lms_grade_passbacks")
+}
+
+model SSOProvider {
+  id           String   @id @default(cuid())
+  name         String   // Provider name
+  type         String   // saml, oauth2, ldap, cas
+  domain       String   // Institution domain
+  entityId     String?  // SAML Entity ID
+  ssoUrl       String   // SSO endpoint URL
+  sloUrl       String?  // Single Logout URL
+  certificate  String?  @db.Text // X.509 certificate for SAML
+  clientId     String?  // OAuth2 client ID
+  clientSecret String?  // OAuth2 client secret (encrypted)
+  scope        String?  // OAuth2 scope
+  ldapUrl      String?  // LDAP server URL
+  ldapBaseDn   String?  // LDAP base DN
+  ldapBindDn   String?  // LDAP bind DN
+  ldapBindPassword String? // LDAP bind password (encrypted)
+  isActive     Boolean  @default(true)
+  settings     Json?    // Additional provider settings
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relationships
+  users        SSOUser[]
+  
+  @@unique([domain])
+  @@map("sso_providers")
+}
+
+model SSOUser {
+  id         String   @id @default(cuid())
+  providerId String
+  userId     String
+  externalId String   // User ID in the SSO provider
+  attributes Json?    // Additional user attributes from SSO
+  lastLoginAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  // Relationships
+  provider SSOProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([providerId, externalId])
+  @@unique([providerId, userId])
+  @@map("sso_users")
+}
+
+model InstitutionalSystem {
+  id           String   @id @default(cuid())
+  name         String   // System name (SIS, Registrar, Directory, etc.)
+  type         String   // sis, registrar, directory, library, etc.
+  baseUrl      String   // System base URL
+  apiKey       String?  // API key (encrypted)
+  apiSecret    String?  // API secret (encrypted)
+  username     String?  // Basic auth username
+  password     String?  // Basic auth password (encrypted)
+  isActive     Boolean  @default(true)
+  syncEnabled  Boolean  @default(false)
+  syncInterval Int?     // Sync interval in minutes
+  lastSyncAt   DateTime?
+  settings     Json?    // Additional system settings
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relationships
+  syncLogs     SystemSyncLog[]
+  
+  @@map("institutional_systems")
+}
+
+model SystemSyncLog {
+  id         String   @id @default(cuid())
+  systemId   String
+  operation  String   // sync_users, sync_courses, sync_grades, etc.
+  status     String   // started, completed, failed, partial
+  recordsProcessed Int @default(0)
+  recordsSucceeded Int @default(0)
+  recordsFailed    Int @default(0)
+  startedAt  DateTime
+  completedAt DateTime?
+  errorMessage String? @db.Text
+  details    Json?    // Additional sync details
+  
+  // Relationships
+  system InstitutionalSystem @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  
+  @@index([systemId])
+  @@index([startedAt])
+  @@map("system_sync_logs")
+}
+
+
+
+// External Service Integration Models
+model ExternalIntegration {
+  id           String   @id @default(cuid())
+  userId       String
+  provider     String   // google, microsoft, zoom, sendgrid, etc.
+  type         String   // calendar, email, video, storage, library
+  name         String   // User-friendly name
+  credentials  Json     // Encrypted credentials
+  settings     Json?    // Integration settings
+  isActive     Boolean  @default(true)
+  lastSyncAt   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  syncLogs IntegrationSyncLog[]
+  
+  @@unique([userId, provider, type])
+  @@map("external_integrations")
+}
+
+model IntegrationSyncLog {
+  id            String   @id @default(cuid())
+  integrationId String
+  operation     String   // sync_calendar, send_email, create_meeting, etc.
+  status        String   // started, completed, failed, partial
+  recordsProcessed Int   @default(0)
+  recordsSucceeded Int   @default(0)
+  recordsFailed    Int   @default(0)
+  startedAt     DateTime
+  completedAt   DateTime?
+  errorMessage  String?  @db.Text
+  details       Json?    // Additional operation details
+  
+  // Relationships
+  integration ExternalIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  
+  @@index([integrationId])
+  @@index([startedAt])
+  @@map("integration_sync_logs")
+}
+
+// Collaborative Learning Models
+model StudyGroup {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  courseId    String?
+  maxMembers  Int      @default(10)
+  isPublic    Boolean  @default(true)
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relationships
+  members     StudyGroupMember[]
+  discussions ForumTopic[]
+  resources   GroupResource[]
+  
+  @@map("study_groups")
+}
+
+model StudyGroupMember {
+  id        String   @id @default(cuid())
+  groupId   String
+  userId    String
+  role      String   @default("member") // member, moderator, admin
+  joinedAt  DateTime @default(now())
+  isActive  Boolean  @default(true)
+  
+  // Relationships
+  group StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  
+  @@unique([groupId, userId])
+  @@map("study_group_members")
+}
+
+model ForumTopic {
+  id          String   @id @default(cuid())
+  groupId     String?  // Optional - can be general forum
+  title       String
+  description String?  @db.Text
+  authorId    String
+  isPinned    Boolean  @default(false)
+  isLocked    Boolean  @default(false)
+  tags        Json?    // Array of tags
+  viewCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relationships
+  group   StudyGroup?  @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  posts   ForumPost[]
+  
+  @@index([groupId])
+  @@index([authorId])
+  @@map("forum_topics")
+}
+
+model ForumPost {
+  id        String     @id @default(cuid())
+  topicId   String
+  authorId  String
+  content   String     @db.Text
+  parentId  String?    // For threaded replies
+  isDeleted Boolean    @default(false)
+  editedAt  DateTime?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  
+  // Relationships
+  topic    ForumTopic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  parent   ForumPost?  @relation("PostReplies", fields: [parentId], references: [id])
+  replies  ForumPost[] @relation("PostReplies")
+  votes    PostVote[]
+  
+  @@index([topicId])
+  @@index([authorId])
+  @@map("forum_posts")
+}
+
+model PostVote {
+  id     String @id @default(cuid())
+  postId String
+  userId String
+  value  Int    // 1 for upvote, -1 for downvote
+  
+  // Relationships
+  post ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  
+  @@unique([postId, userId])
+  @@map("post_votes")
+}
+
+model GroupResource {
+  id          String   @id @default(cuid())
+  groupId     String
+  uploaderId  String
+  title       String
+  description String?  @db.Text
+  fileUrl     String
+  fileType    String
+  fileSize    Int
+  downloads   Int      @default(0)
+  isPublic    Boolean  @default(false)
+  tags        Json?    // Array of tags
+  createdAt   DateTime @default(now())
+  
+  // Relationships
+  group StudyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  
+  @@index([groupId])
+  @@map("group_resources")
+}
+
+// Knowledge Sharing Models
+model KnowledgeArticle {
+  id          String   @id @default(cuid())
+  authorId    String
+  title       String
+  content     String   @db.Text
+  summary     String?  @db.Text
+  category    String
+  tags        Json?    // Array of tags
+  difficulty  String   @default("beginner") // beginner, intermediate, advanced
+  isPublished Boolean  @default(false)
+  viewCount   Int      @default(0)
+  likeCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relationships
+  comments ArticleComment[]
+  likes    ArticleLike[]
+  
+  @@index([authorId])
+  @@index([category])
+  @@map("knowledge_articles")
+}
+
+model ArticleComment {
+  id        String   @id @default(cuid())
+  articleId String
+  authorId  String
+  content   String   @db.Text
+  parentId  String?  // For threaded comments
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relationships
+  article  KnowledgeArticle  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  parent   ArticleComment?   @relation("CommentReplies", fields: [parentId], references: [id])
+  replies  ArticleComment[]  @relation("CommentReplies")
+  
+  @@index([articleId])
+  @@map("article_comments")
+}
+
+model ArticleLike {
+  id        String   @id @default(cuid())
+  articleId String
+  userId    String
+  createdAt DateTime @default(now())
+  
+  // Relationships
+  article KnowledgeArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  
+  @@unique([articleId, userId])
+  @@map("article_likes")
+}
+
+model QAQuestion {
+  id          String   @id @default(cuid())
+  authorId    String
+  title       String
+  content     String   @db.Text
+  category    String
+  tags        Json?    // Array of tags
+  isAnswered  Boolean  @default(false)
+  acceptedAnswerId String?
+  viewCount   Int      @default(0)
+  voteScore   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relationships
+  answers      QAAnswer[]
+  acceptedAnswer QAAnswer? @relation("AcceptedAnswer", fields: [acceptedAnswerId], references: [id])
+  votes        QuestionVote[]
+  
+  @@index([authorId])
+  @@index([category])
+  @@map("qa_questions")
+}
+
+model QAAnswer {
+  id         String   @id @default(cuid())
+  questionId String
+  authorId   String
+  content    String   @db.Text
+  isAccepted Boolean  @default(false)
+  voteScore  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  // Relationships
+  question       QAQuestion     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  acceptedFor    QAQuestion[]   @relation("AcceptedAnswer")
+  votes          AnswerVote[]
+  
+  @@index([questionId])
+  @@map("qa_answers")
+}
+
+model QuestionVote {
+  id         String @id @default(cuid())
+  questionId String
+  userId     String
+  value      Int    // 1 for upvote, -1 for downvote
+  
+  // Relationships
+  question QAQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  
+  @@unique([questionId, userId])
+  @@map("question_votes")
+}
+
+model AnswerVote {
+  id       String @id @default(cuid())
+  answerId String
+  userId   String
+  value    Int    // 1 for upvote, -1 for downvote
+  
+  // Relationships
+  answer QAAnswer @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  
+  @@unique([answerId, userId])
+  @@map("answer_votes")
+}
+
+// Presentation and Showcase Models
+model Presentation {
+  id          String   @id @default(cuid())
+  presenterId String
+  projectId   String?
+  title       String
+  description String?  @db.Text
+  content     Json     // Presentation slides/content
+  isPublic    Boolean  @default(false)
+  scheduledAt DateTime?
+  duration    Int?     // Duration in minutes
+  maxAudience Int?     // Maximum audience size
+  recordingUrl String?
+  thumbnailUrl String?
+  viewCount   Int      @default(0)
+  likeCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relationships
+  sessions    PresentationSession[]
+  feedback    PresentationFeedback[]
+  votes       PresentationVote[]
+  
+  @@index([presenterId])
+  @@index([projectId])
+  @@map("presentations")
+}
+
+model PresentationSession {
+  id             String   @id @default(cuid())
+  presentationId String
+  startedAt      DateTime @default(now())
+  endedAt        DateTime?
+  attendeeCount  Int      @default(0)
+  isRecorded     Boolean  @default(false)
+  recordingUrl   String?
+  chatLog        Json?    // Chat messages during presentation
+  pollResults    Json?    // Poll results if any
+  
+  // Relationships
+  presentation Presentation           @relation(fields: [presentationId], references: [id], onDelete: Cascade)
+  attendees    PresentationAttendee[]
+  
+  @@map("presentation_sessions")
+}
+
+model PresentationAttendee {
+  id        String   @id @default(cuid())
+  sessionId String
+  userId    String?  // Null for anonymous attendees
+  joinedAt  DateTime @default(now())
+  leftAt    DateTime?
+  duration  Int?     // Time spent in minutes
+  
+  // Relationships
+  session PresentationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  
+  @@map("presentation_attendees")
+}
+
+model PresentationFeedback {
+  id             String   @id @default(cuid())
+  presentationId String
+  authorId       String?  // Null for anonymous feedback
+  rating         Int      // 1-5 stars
+  comment        String?  @db.Text
+  isPublic       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  
+  // Relationships
+  presentation Presentation @relation(fields: [presentationId], references: [id], onDelete: Cascade)
+  
+  @@index([presentationId])
+  @@map("presentation_feedback")
+}
+
+model PresentationVote {
+  id             String @id @default(cuid())
+  presentationId String
+  userId         String
+  value          Int    // 1 for like, -1 for dislike
+  
+  // Relationships
+  presentation Presentation @relation(fields: [presentationId], references: [id], onDelete: Cascade)
+  
+  @@unique([presentationId, userId])
+  @@map("presentation_votes")
+}
+
+model ProjectShowcase {
+  id          String   @id @default(cuid())
+  projectId   String   @unique
+  title       String
+  description String   @db.Text
+  category    String
+  tags        Json?    // Array of tags
+  mediaUrls   Json?    // Array of image/video URLs
+  demoUrl     String?  // Live demo URL
+  repoUrl     String?  // Repository URL
+  isPublic    Boolean  @default(false)
+  isFeatured  Boolean  @default(false)
+  viewCount   Int      @default(0)
+  likeCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relationships
+  comments ShowcaseComment[]
+  votes    ShowcaseVote[]
+  
+  @@index([category])
+  @@index([isPublic])
+  @@map("project_showcases")
+}
+
+model ShowcaseComment {
+  id          String   @id @default(cuid())
+  showcaseId  String
+  authorId    String
+  content     String   @db.Text
+  parentId    String?  // For threaded comments
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relationships
+  showcase ProjectShowcase   @relation(fields: [showcaseId], references: [id], onDelete: Cascade)
+  parent   ShowcaseComment?  @relation("ShowcaseCommentReplies", fields: [parentId], references: [id])
+  replies  ShowcaseComment[] @relation("ShowcaseCommentReplies")
+  
+  @@index([showcaseId])
+  @@map("showcase_comments")
+}
+
+model ShowcaseVote {
+  id         String @id @default(cuid())
+  showcaseId String
+  userId     String
+  value      Int    // 1 for like, -1 for dislike
+  
+  // Relationships
+  showcase ProjectShowcase @relation(fields: [showcaseId], references: [id], onDelete: Cascade)
+  
+  @@unique([showcaseId, userId])
+  @@map("showcase_votes")
+}
+
+// Security Models
+
+// Multi-Factor Authentication
+model UserMFA {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  secret      String    // Encrypted TOTP secret
+  backupCodes String[]  // Encrypted backup codes
+  isEnabled   Boolean   @default(false)
+  enabledAt   DateTime?
+  disabledAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("user_mfa")
+}
+
+// Password History
+model PasswordHistory {
+  id           String   @id @default(cuid())
+  userId       String
+  passwordHash String   // Previous password hash
+  createdAt    DateTime @default(now())
+  
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@map("password_history")
+}
+
+// User Sessions
+model UserSession {
+  id                String    @id @default(cuid())
+  userId            String
+  sessionToken      String    @unique
+  deviceInfo        Json      // Browser, OS, device type
+  location          Json?     // IP geolocation data
+  ipAddress         String
+  userAgent         String
+  isActive          Boolean   @default(true)
+  lastActivity      DateTime  @default(now())
+  expiresAt         DateTime
+  terminatedAt      DateTime?
+  terminationReason String?
+  createdAt         DateTime  @default(now())
+  
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([sessionToken])
+  @@index([isActive])
+  @@map("user_sessions")
+}
+
+// Security Events
+model SecurityEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  event     String   // Event type (LOGIN, LOGOUT, MFA_ENABLED, etc.)
+  data      Json?    // Event-specific data
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([event])
+  @@index([createdAt])
+  @@map("security_events")
+}
+
+// Access Logs
+model AccessLog {
+  id         String   @id @default(cuid())
+  userId     String
+  resource   String   // Resource being accessed
+  action     String   // Action being performed
+  resourceId String?  // Specific resource ID
+  granted    Boolean  // Whether access was granted
+  timestamp  DateTime @default(now())
+  
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([resource, action])
+  @@index([timestamp])
+  @@map("access_logs")
+}
+
+// Permissions
+model Permission {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String
+  resource    String
+  action      String
+  conditions  Json?    // Additional permission conditions
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relationships
+  userPermissions UserPermission[]
+  
+  @@unique([resource, action])
+  @@map("permissions")
+}
+
+// User Permissions (custom permissions beyond role defaults)
+model UserPermission {
+  id           String    @id @default(cuid())
+  userId       String
+  permissionId String
+  grantedBy    String    // User ID who granted the permission
+  expiresAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  
+  // Relationships
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, permissionId])
+  @@index([userId])
+  @@map("user_permissions")
+}
+
+
+
+// File Access Logs
+model FileAccessLog {
+  id        String   @id @default(cuid())
+  fileId    String
+  userId    String
+  action    String   // read, write, delete, share
+  timestamp DateTime @default(now())
+  ipAddress String?
+  userAgent String?
+  success   Boolean
+  reason    String?
+  
+  // Relationships
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([fileId])
+  @@index([userId])
+  @@index([timestamp])
+  @@map("file_access_logs")
+}
+
+// Compliance and Audit Models
+
+// Audit Logs
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  action     String
+  resource   String
+  resourceId String?
+  details    Json?
+  ipAddress  String?
+  userAgent  String?
+  sessionId  String?
+  timestamp  DateTime @default(now())
+  outcome    String   // success, failure, partial
+  riskLevel  String   // low, medium, high, critical
+  
+  // Relationships
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([action])
+  @@index([resource])
+  @@index([timestamp])
+  @@index([riskLevel])
+  @@map("audit_logs")
+}
+
+// Compliance Frameworks
+model ComplianceFramework {
+  id          String   @id
+  name        String
+  description String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relationships
+  requirements ComplianceRequirement[]
+  
+  @@map("compliance_frameworks")
+}
+
+// Compliance Requirements
+model ComplianceRequirement {
+  id           String   @id
+  frameworkId  String
+  title        String
+  description  String
+  category     String
+  priority     String   // low, medium, high, critical
+  status       String   // compliant, non_compliant, partial, not_assessed
+  lastAssessed DateTime?
+  evidence     String[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relationships
+  framework ComplianceFramework @relation(fields: [frameworkId], references: [id], onDelete: Cascade)
+  controls  ComplianceControl[]
+  
+  @@index([frameworkId])
+  @@map("compliance_requirements")
+}
+
+// Compliance Controls
+model ComplianceControl {
+  id             String   @id @default(cuid())
+  requirementId  String
+  title          String
+  description    String
+  controlType    String   // preventive, detective, corrective
+  implementation String   // manual, automated, hybrid
+  status         String   // implemented, not_implemented, partial
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  
+  // Relationships
+  requirement ComplianceRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  testResults ComplianceTestResult[]
+  
+  @@index([requirementId])
+  @@map("compliance_controls")
+}
+
+// Compliance Test Results
+model ComplianceTestResult {
+  id        String   @id @default(cuid())
+  controlId String
+  testDate  DateTime
+  testType  String   // automated, manual, review
+  result    String   // pass, fail, warning
+  findings  String[]
+  evidence  String[]
+  tester    String
+  createdAt DateTime @default(now())
+  
+  // Relationships
+  control ComplianceControl @relation(fields: [controlId], references: [id], onDelete: Cascade)
+  
+  @@index([controlId])
+  @@index([testDate])
+  @@map("compliance_test_results")
+}
+
+// Data Retention Policies
+model DataRetentionPolicy {
+  id             String   @id @default(cuid())
+  name           String
+  description    String
+  dataType       String
+  retentionPeriod Int
+  retentionUnit  String   // days, months, years
+  disposalMethod String   // delete, anonymize, archive
+  legalBasis     String
+  isActive       Boolean  @default(true)
+  lastReviewed   DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  
+  @@map("data_retention_policies")
+}
+
+// Privacy Impact Assessments
+model PrivacyImpactAssessment {
+  id                 String    @id @default(cuid())
+  title              String
+  description        String
+  dataTypes          String[]
+  processingPurpose  String
+  legalBasis         String
+  riskLevel          String    // low, medium, high
+  mitigationMeasures String[]
+  status             String    // draft, under_review, approved, rejected
+  assessor           String
+  reviewDate         DateTime
+  approvalDate       DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  
+  @@map("privacy_impact_assessments")
+}
+
+// Data Subject Requests
+model DataSubjectRequest {
+  id                  String    @id
+  type                String    // access, rectification, erasure, portability, restriction
+  subjectId           String
+  requesterId         String
+  status              String    // pending, processing, completed, rejected
+  details             Json?
+  requestDate         DateTime
+  estimatedCompletion DateTime
+  completionDate      DateTime?
+  response            Json?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  
+  @@index([subjectId])
+  @@index([status])
+  @@map("data_subject_requests")
+}
+
+// Compliance Violations
+model ComplianceViolation {
+  id            String    @id @default(cuid())
+  type          String
+  severity      String    // low, medium, high, critical
+  description   String
+  affectedUsers String[]
+  detectedAt    DateTime
+  status        String    // new, investigating, resolved, dismissed
+  resolution    String?
+  resolvedAt    DateTime?
+  resolvedBy    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  @@index([status])
+  @@index([severity])
+  @@index([detectedAt])
+  @@map("compliance_violations")
+}
+
+// Security Alerts
+model SecurityAlert {
+  id           String    @id @default(cuid())
+  type         String
+  severity     String    // low, medium, high, critical
+  title        String
+  description  String
+  data         Json?
+  acknowledged Boolean   @default(false)
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+  resolvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  
+  @@index([severity])
+  @@index([acknowledged])
+  @@index([createdAt])
+  @@map("security_alerts")
+}
+

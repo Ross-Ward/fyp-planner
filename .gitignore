@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# prisma generated files
+/lib/generated/prisma
+
+# logs
+logs/*.log
+!logs/.gitkeep
+
+# uploads (if using local storage)
+uploads/*
+!uploads/.gitkeep

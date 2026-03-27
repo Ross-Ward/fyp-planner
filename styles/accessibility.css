@@ -1,0 +1,434 @@
+/* Accessibility Styles for WCAG 2.1 AA Compliance */
+
+/* Screen Reader Only Content */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.sr-only:focus {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 0.5rem !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  clip: auto !important;
+  white-space: normal !important;
+  background: var(--background) !important;
+  color: var(--foreground) !important;
+  border: 2px solid var(--primary) !important;
+  border-radius: 0.25rem !important;
+  z-index: 9999 !important;
+}
+
+/* Skip Links */
+.skip-links a {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  padding: 0.5rem 1rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  text-decoration: none;
+  font-weight: 600;
+  border-radius: 0 0 0.25rem 0.25rem;
+  transform: translateY(-100%);
+  transition: transform 0.2s ease-in-out;
+}
+
+.skip-links a:focus {
+  transform: translateY(0);
+}
+
+/* High Contrast Mode */
+.high-contrast {
+  --background: #000000;
+  --foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #000000;
+  --secondary: #333333;
+  --secondary-foreground: #ffffff;
+  --muted: #222222;
+  --muted-foreground: #cccccc;
+  --accent: #ffffff;
+  --accent-foreground: #000000;
+  --destructive: #ff0000;
+  --destructive-foreground: #ffffff;
+  --border: #ffffff;
+  --input: #333333;
+  --ring: #ffffff;
+}
+
+.high-contrast * {
+  border-color: var(--border) !important;
+}
+
+.high-contrast img {
+  filter: contrast(150%) brightness(150%);
+}
+
+.high-contrast button,
+.high-contrast input,
+.high-contrast select,
+.high-contrast textarea {
+  border: 2px solid var(--border) !important;
+}
+
+/* Reduced Motion */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Focus Indicators */
+[data-focus-style="default"] *:focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+[data-focus-style="thick"] *:focus {
+  outline: 4px solid var(--ring);
+  outline-offset: 2px;
+}
+
+[data-focus-style="glow"] *:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ring), 0 0 10px var(--ring);
+}
+
+[data-focus-style="underline"] *:focus {
+  outline: none;
+  border-bottom: 3px solid var(--ring);
+}
+
+[data-focus-style="background"] *:focus {
+  outline: none;
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+/* Large Click Targets */
+.large-click-targets button,
+.large-click-targets a,
+.large-click-targets input,
+.large-click-targets select {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.75rem 1rem;
+}
+
+.large-click-targets .btn-sm {
+  min-height: 40px;
+  min-width: 40px;
+}
+
+/* Color Blindness Filters */
+[data-color-filter="protanopia"] {
+  filter: url('#protanopia-filter');
+}
+
+[data-color-filter="deuteranopia"] {
+  filter: url('#deuteranopia-filter');
+}
+
+[data-color-filter="tritanopia"] {
+  filter: url('#tritanopia-filter');
+}
+
+[data-color-filter="achromatopsia"] {
+  filter: grayscale(100%);
+}
+
+/* Keyboard Navigation Enhancements */
+.keyboard-nav-active {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Focus Trap */
+[data-focus-trap="true"] {
+  position: relative;
+}
+
+[data-focus-trap="true"]::before,
+[data-focus-trap="true"]::after {
+  content: '';
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Live Regions */
+[aria-live] {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* Status Messages */
+.status-message {
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+  font-weight: 500;
+}
+
+.status-message[aria-live="assertive"] {
+  background-color: var(--destructive);
+  color: var(--destructive-foreground);
+}
+
+.status-message[aria-live="polite"] {
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+}
+
+/* Form Validation */
+.form-field[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+
+.form-field[aria-invalid="true"]:focus {
+  outline-color: var(--destructive);
+  box-shadow: 0 0 0 2px var(--destructive);
+}
+
+.form-error {
+  color: var(--destructive);
+  font-size: 0.875rem;
+  margin-top: 0.25rem;
+}
+
+/* Progress Indicators */
+.progress-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.progress-bar::after {
+  content: attr(aria-valuenow) '% complete';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--foreground);
+  mix-blend-mode: difference;
+}
+
+/* Table Accessibility */
+table caption {
+  caption-side: top;
+  text-align: left;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+th[scope="col"] {
+  background-color: var(--muted);
+  font-weight: 600;
+}
+
+th[scope="row"] {
+  background-color: var(--muted);
+  font-weight: 600;
+  text-align: left;
+}
+
+/* Modal Accessibility */
+[role="dialog"] {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1000;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+[role="dialog"][aria-hidden="true"] {
+  display: none;
+}
+
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 999;
+}
+
+/* Tooltip Accessibility */
+[role="tooltip"] {
+  position: absolute;
+  z-index: 1001;
+  padding: 0.5rem;
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  max-width: 200px;
+  word-wrap: break-word;
+}
+
+/* Menu Accessibility */
+[role="menu"] {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+[role="menuitem"] {
+  display: block;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+
+[role="menuitem"]:hover,
+[role="menuitem"]:focus {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+[role="menuitem"][aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Breadcrumb Accessibility */
+[aria-label="Breadcrumb"] ol {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+[aria-label="Breadcrumb"] li:not(:last-child)::after {
+  content: '/';
+  margin-left: 0.5rem;
+  color: var(--muted-foreground);
+}
+
+[aria-current="page"] {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+/* Pagination Accessibility */
+[role="navigation"][aria-label*="pagination"] {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+[aria-current="page"] {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+
+/* Loading States */
+[aria-busy="true"] {
+  position: relative;
+  pointer-events: none;
+}
+
+[aria-busy="true"]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Print Styles */
+@media print {
+  .skip-links,
+  [aria-hidden="true"],
+  .sr-only {
+    display: none !important;
+  }
+  
+  a::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.8em;
+    color: #666;
+  }
+  
+  a[href^="#"]::after,
+  a[href^="javascript:"]::after {
+    content: '';
+  }
+}
+
+/* RTL Support */
+[dir="rtl"] {
+  text-align: right;
+}
+
+[dir="rtl"] .skip-links a {
+  left: auto;
+  right: 0;
+  border-radius: 0 0 0.25rem 0;
+}
+
+[dir="rtl"] [role="tooltip"] {
+  text-align: right;
+}
+
+/* Responsive Accessibility */
+@media (max-width: 768px) {
+  .large-click-targets button,
+  .large-click-targets a,
+  .large-click-targets input,
+  .large-click-targets select {
+    min-height: 48px;
+    min-width: 48px;
+  }
+}
+
+/* Dark Mode Accessibility */
+@media (prefers-color-scheme: dark) {
+  .high-contrast {
+    --background: #000000;
+    --foreground: #ffffff;
+  }
+}
+
+/* Forced Colors Mode (Windows High Contrast) */
+@media (forced-colors: active) {
+  * {
+    forced-color-adjust: auto;
+  }
+  
+  .custom-focus:focus {
+    outline: 2px solid ButtonText;
+  }
+}

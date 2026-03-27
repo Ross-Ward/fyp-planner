@@ -1,0 +1,38 @@
+[
+  {
+    "id": "1",
+    "title": "Literature Review",
+    "description": "Complete comprehensive literature review",
+    "status": "COMPLETED",
+    "priority": "HIGH",
+    "dueDate": "2024-03-15T23:59:59.999Z",
+    "projectId": "1",
+    "assignedTo": "1",
+    "createdAt": "2024-01-01T00:00:00.000Z",
+    "updatedAt": "2024-03-10T00:00:00.000Z"
+  },
+  {
+    "id": "2",
+    "title": "Data Collection",
+    "description": "Collect and prepare dataset for analysis",
+    "status": "IN_PROGRESS",
+    "priority": "HIGH",
+    "dueDate": "2024-07-15T23:59:59.999Z",
+    "projectId": "1",
+    "assignedTo": "1",
+    "createdAt": "2024-01-01T00:00:00.000Z",
+    "updatedAt": "2024-06-01T00:00:00.000Z"
+  },
+  {
+    "id": "3",
+    "title": "Frontend Development",
+    "description": "Develop user interface components",
+    "status": "TODO",
+    "priority": "MEDIUM",
+    "dueDate": "2024-08-15T23:59:59.999Z",
+    "projectId": "2",
+    "assignedTo": "1",
+    "createdAt": "2024-02-01T00:00:00.000Z",
+    "updatedAt": "2024-02-01T00:00:00.000Z"
+  }
+]

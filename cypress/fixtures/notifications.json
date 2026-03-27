@@ -1,0 +1,22 @@
+[
+  {
+    "id": "1",
+    "title": "New Feedback Available",
+    "content": "Your lecturer has provided feedback on your latest submission",
+    "type": "FEEDBACK",
+    "userId": "1",
+    "read": false,
+    "createdAt": "2024-06-01T10:00:00.000Z",
+    "readAt": null
+  },
+  {
+    "id": "2",
+    "title": "Deadline Reminder",
+    "content": "Data Collection task is due in 3 days",
+    "type": "DEADLINE",
+    "userId": "1",
+    "read": false,
+    "createdAt": "2024-06-01T09:00:00.000Z",
+    "readAt": null
+  }
+]
